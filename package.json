@@ -1,0 +1,12 @@
+{
+  "name": "uas-ai-app",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "build": "npm install --prefix server && npm install --prefix web && npm run build --prefix web",
+    "start": "npm start --prefix server"
+  }
+}
