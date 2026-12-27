@@ -65,7 +65,7 @@ async function callGemini(history) {
     throw new Error('GEMINI_API_KEY belum diisi di server/.env');
   }
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const ai = new GoogleGenAI({ apiKey });
 
   const contents = history.map((msg) => ({
