@@ -1,4 +1,173 @@
+/* Tema ungu, disamakan dengan website. */
+:root {
+  --f7-page-bg-color: #ffffff;
+  --f7-navbar-bg-color: #ffffff;
+  --f7-navbar-text-color: #1d1730;
+  --f7-navbar-link-color: #7a7391;
+  --f7-panel-bg-color: #f7f5fd;
+  --f7-messages-bg-color: #ffffff;
+  --f7-message-sent-bg-color: #f1ecfe;
+  --f7-message-sent-text-color: #1d1730;
+  --f7-message-received-bg-color: transparent;
+  --f7-message-received-text-color: #1d1730;
+  --f7-messagebar-bg-color: #ffffff;
+}
+
 .message-text {
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.message-bubble::before,
+.message-bubble::after {
+  display: none;
+}
+
+.message-sent .message-bubble {
+  border-radius: 20px !important;
+}
+
+.message-received {
+  align-items: flex-start;
+}
+
+.message-received .message-content {
+  max-width: calc(100% - 44px);
+}
+
+.logo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a855f7, #6d28d9);
+}
+
+.logo svg {
+  width: 17px;
+  height: 17px;
+  fill: #fff;
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.welcome {
+  position: absolute;
+  top: 40%;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.welcome p {
+  margin: 0;
+}
+
+.welcome .logo {
+  width: 52px;
+  height: 52px;
+  margin: 0;
+}
+
+.welcome .logo svg {
+  width: 30px;
+  height: 30px;
+}
+
+.messagebar .messagebar-area textarea {
+  border: 1px solid #e4ddf5;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.messagebar .btn-send {
+  width: 36px;
+  height: 36px;
+  margin: 0 4px 6px 8px;
+  border-radius: 50%;
+  background: #7c3aed;
+  color: #fff;
+  justify-content: center;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  padding: calc(16px + var(--f7-safe-area-top)) 16px 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #7c3aed;
+}
+
+.empty-hint {
+  color: #7a7391;
+}
+
+.session-list .active {
+  background: #e7defd;
+}
+
+.session-list .item-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-delete {
+  font-size: 1.4rem;
+  color: #7a7391;
+}
+
+.message-received .message-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-received .message-bubble {
+  max-width: 100%;
+}
+
+.messagebar .btn-send {
+  flex: none;
+  min-width: 36px;
+  padding: 0;
+  align-self: center;
+  margin: 0 8px;
+  display: flex;
+  align-items: center;
+}
+
+.messagebar .messagebar-area {
+  margin-left: 8px;
+}
+
+.messages .message.message-received {
+  max-width: 100%;
+  padding-right: 8px;
+}
+
+.messagebar .toolbar-inner a.btn-send {
+  height: 36px;
+  min-height: 36px;
+}
+
+.messagebar .toolbar-inner a.btn-send {
+  width: 36px;
+  min-width: 36px;
 }
