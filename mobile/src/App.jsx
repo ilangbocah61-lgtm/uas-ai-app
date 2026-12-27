@@ -41,7 +41,7 @@ export default function App() {
     activeSessionId: null,
     latestId: null,
     busy: false,
-    draft: false,
+    draft: true,
     version: 0,
   });
   live.current.activeSessionId = activeSessionId;
@@ -116,9 +116,6 @@ export default function App() {
       const data = await res.json();
       setSessions(data);
       live.current.latestId = data[0]?.id ?? null;
-      if (data.length > 0 && !activeSessionId) {
-        selectSession(data[0].id);
-      }
     } catch (err) {
       f7.toast
         ?.create({

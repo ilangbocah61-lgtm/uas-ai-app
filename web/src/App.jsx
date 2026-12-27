@@ -17,7 +17,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 760);
   const chatEndRef = useRef(null);
   // Nilai terbaru untuk dibaca oleh auto refresh; version naik tiap ada aksi pengguna.
-  const live = useRef({ activeSessionId: null, latestId: null, busy: false, draft: false, version: 0 });
+  const live = useRef({ activeSessionId: null, latestId: null, busy: false, draft: true, version: 0 });
   live.current.activeSessionId = activeSessionId;
   live.current.busy = loading;
 
@@ -94,9 +94,6 @@ export default function App() {
       const data = await res.json();
       setSessions(data);
       live.current.latestId = data[0]?.id ?? null;
-      if (data.length > 0 && !activeSessionId) {
-        selectSession(data[0].id);
-      }
     } catch (err) {
       setError(`Tidak bisa terhubung ke server (${baseUrl}): ${err.message}`);
     }
