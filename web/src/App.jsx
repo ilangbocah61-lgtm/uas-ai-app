@@ -14,8 +14,12 @@ export default function App() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const chatEndRef = useRef(null);
+  // Nilai terbaru untuk dibaca oleh auto refresh; version naik tiap ada aksi pengguna.
+  const live = useRef({ activeSessionId: null, latestId: null, busy: false, version: 0 });
+  live.current.activeSessionId = activeSessionId;
+  live.current.busy = loading;
 
   const baseUrl = apiUrl.replace(/\/+$/, '');
 
@@ -26,7 +30,60 @@ export default function App() {
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+  }, [messages.length, loading]);
+
+  // Auto refresh: ambil perubahan dari perangkat lain (mis. APK) setiap 3 detik.
+  useEffect(() => {
+    let stopped = false;
+    let timer;
+
+    async function sync() {
+      const { busy, version } = live.current;
+      if (busy || document.hidden) return;
+      const outdated = () => stopped || live.current.version !== version || live.current.busy;
+
+      const res = await fetch(`${baseUrl}/api/sessions`);
+      if (!res.ok) return;
+      const list = await res.json();
+      if (outdated()) return;
+
+      const { activeSessionId: current, latestId } = live.current;
+      const newest = list[0]?.id ?? null;
+      // Ikut pindah ke percakapan terbaru hanya jika sedang membuka yang terbaru.
+      const follow =
+        !current || current === latestId || !list.some((s) => s.id === current);
+      const target = follow ? newest : current;
+
+      let nextMessages = [];
+      if (target) {
+        const detail = await fetch(`${baseUrl}/api/sessions/${target}`);
+        if (!detail.ok) return;
+        nextMessages = (await detail.json()).messages || [];
+        if (outdated()) return;
+      }
+
+      live.current.latestId = newest;
+      setError('');
+      setSessions(list);
+      setActiveSessionId(target);
+      setMessages(nextMessages);
+    }
+
+    async function loop() {
+      try {
+        await sync();
+      } catch {
+        // Server sedang tidak bisa dihubungi; coba lagi di putaran berikutnya.
+      }
+      if (!stopped) timer = setTimeout(loop, 3000);
+    }
+
+    loop();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [baseUrl]);
 
   async function fetchSessions() {
     try {
@@ -35,6 +92,7 @@ export default function App() {
       if (!res.ok) throw new Error('Gagal memuat daftar session');
       const data = await res.json();
       setSessions(data);
+      live.current.latestId = data[0]?.id ?? null;
       if (data.length > 0 && !activeSessionId) {
         selectSession(data[0].id);
       }
@@ -46,6 +104,8 @@ export default function App() {
   async function selectSession(sessionId) {
     try {
       setError('');
+      live.current.version += 1;
+      live.current.activeSessionId = sessionId;
       setActiveSessionId(sessionId);
       const res = await fetch(`${baseUrl}/api/sessions/${sessionId}`);
       if (!res.ok) throw new Error('Gagal memuat isi session');
@@ -66,6 +126,8 @@ export default function App() {
       });
       if (!res.ok) throw new Error('Gagal membuat session baru');
       const created = await res.json();
+      live.current.version += 1;
+      live.current.latestId = created.id;
       setSessions((prev) => [created, ...prev]);
       setActiveSessionId(created.id);
       setMessages([]);
@@ -83,6 +145,7 @@ export default function App() {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Gagal menghapus session');
+      live.current.version += 1;
       const updated = sessions.filter((s) => s.id !== sessionId);
       setSessions(updated);
       if (activeSessionId === sessionId) {
@@ -106,6 +169,7 @@ export default function App() {
     setError('');
     setInput('');
     setLoading(true);
+    live.current.version += 1;
 
     try {
       let targetSessionId = activeSessionId;
@@ -160,37 +224,51 @@ export default function App() {
   const activeSession = sessions.find((s) => s.id === activeSessionId);
 
   return (
-    <div className="app-shell">
-      <aside className={`sidebar ${sidebarOpen ? 'open' : 'closed'}`}>
-        <div className="sidebar-header">
-          <h2>AI Sessions</h2>
-          <button className="btn-primary" onClick={createNewSession}>
-            + Chat Baru
+    <div className="page">
+      <header className="topbar">
+        <button className="link" onClick={() => setSidebarOpen(true)}>
+          Arsip
+        </button>
+        <h1>{activeSession ? activeSession.title : 'Tanya apa saja'}</h1>
+        <button className="link" onClick={createNewSession}>
+          Tulis baru
+        </button>
+      </header>
+
+      {sidebarOpen && <div className="backdrop" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`drawer ${sidebarOpen ? 'open' : ''}`} inert={!sidebarOpen}>
+        <div className="drawer-header">
+          <h2>Arsip</h2>
+          <button className="link" onClick={() => setSidebarOpen(false)}>
+            Tutup
           </button>
         </div>
 
         <div className="session-list">
           {sessions.length === 0 ? (
-            <p className="empty-hint">Belum ada riwayat percakapan.</p>
+            <p className="empty-hint">Belum ada percakapan.</p>
           ) : (
             sessions.map((s) => (
               <div
                 key={s.id}
                 className={`session-item ${s.id === activeSessionId ? 'active' : ''}`}
-                onClick={() => selectSession(s.id)}
+                onClick={() => {
+                  selectSession(s.id);
+                  setSidebarOpen(false);
+                }}
               >
                 <div className="session-info">
                   <span className="session-title">{s.title}</span>
                   <span className="session-meta">
                     {new Date(s.updated_at).toLocaleString('id-ID', {
-                      dateStyle: 'short',
+                      dateStyle: 'medium',
                       timeStyle: 'short',
                     })}
                   </span>
                 </div>
                 <button
                   className="btn-delete"
-                  title="Hapus session"
+                  title="Hapus percakapan"
                   onClick={(e) => handleDeleteSession(e, s.id)}
                 >
                   ×
@@ -200,8 +278,9 @@ export default function App() {
           )}
         </div>
 
-        <div className="sidebar-footer">
-          <label htmlFor="server-url">URL Server AI:</label>
+        <details className="settings">
+          <summary>Pengaturan</summary>
+          <label htmlFor="server-url">URL Server AI</label>
           <input
             id="server-url"
             type="text"
@@ -209,71 +288,43 @@ export default function App() {
             onChange={(e) => setApiUrl(e.target.value)}
             placeholder="http://localhost:3001"
           />
-        </div>
+        </details>
       </aside>
 
-      <main className="chat-main">
-        <header className="chat-header">
-          <button
-            className="btn-toggle"
-            onClick={() => setSidebarOpen((prev) => !prev)}
-            title="Toggle Sidebar"
-          >
-            ☰
-          </button>
-          <div>
-            <h1>{activeSession ? activeSession.title : 'AI Assistant (Web)'}</h1>
-            <span className="session-id-badge">
-              {activeSession ? `Session ID: ${activeSession.id.slice(0, 8)}...` : 'Siap memulai sesi baru'}
-            </span>
-          </div>
-        </header>
+      {error && <div className="error-banner">{error}</div>}
 
-        {error && <div className="error-banner">{error}</div>}
-
-        <div className="messages-container">
-          {messages.length === 0 ? (
-            <div className="welcome-box">
-              <h3>Mulai Percakapan dengan AI</h3>
-              <p>
-                Semua pertanyaan dan jawaban AI otomatis disimpan ke dalam <strong>Session</strong>{' '}
-                di server, sehingga bisa dibuka kembali kapan saja di Website maupun Mobile.
-              </p>
-            </div>
+      <main className="thread">
+        <div className="column">
+          {messages.length === 0 && !loading ? (
+            <p className="welcome">Apa yang ingin kamu tahu hari ini?</p>
           ) : (
             messages.map((msg) => (
-              <div key={msg.id} className={`message-row ${msg.role}`}>
-                <div className="message-bubble">
-                  <div className="message-role">
-                    {msg.role === 'user' ? 'Anda' : 'AI Assistant'}
-                  </div>
-                  <div className="message-content">{msg.content}</div>
-                </div>
-              </div>
+              <article key={msg.id} className={`entry ${msg.role}`}>
+                {msg.content}
+              </article>
             ))
           )}
-          {loading && (
-            <div className="message-row assistant">
-              <div className="message-bubble typing">AI sedang mengetik...</div>
-            </div>
-          )}
+          {loading && <p className="typing">Sedang menulis jawaban…</p>}
           <div ref={chatEndRef} />
         </div>
+      </main>
 
-        <form className="chat-input-bar" onSubmit={handleSend}>
+      <form className="composer" onSubmit={handleSend}>
+        <div className="column composer-row">
           <textarea
-            rows={2}
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Tulis pertanyaan untuk AI... (Enter untuk kirim)"
+            placeholder="Tulis pertanyaanmu…"
+            aria-label="Pertanyaan"
             disabled={loading}
           />
           <button type="submit" className="btn-send" disabled={loading || !input.trim()}>
             Kirim
           </button>
-        </form>
-      </main>
+        </div>
+      </form>
     </div>
   );
 }
